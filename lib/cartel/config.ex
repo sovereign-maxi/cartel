@@ -104,6 +104,21 @@ defmodule Cartel.Config do
     peer_public_keys = Keyword.get(opts, :peer_public_keys, %{})
     validate_peer_keys!(peer_public_keys, n, node_id)
 
+    # If any peer's pubkey matches this node's, the operator reused the
+    # same passphrase across nodes. Derived keys would be salted by
+    # node_id and so still differ across the federation, but the
+    # underlying entropy source would not — compromise of one
+    # passphrase would yield every node's signing material. Refuse to
+    # boot rather than silently accept the downgrade.
+    {_priv, my_pub} = signing_key
+
+    if my_pub in Map.values(peer_public_keys) do
+      raise ArgumentError,
+            "Cartel: this node's derived public key matches one of the configured peers. " <>
+              "Each node MUST have a unique node_passphrase — passphrase reuse defeats the " <>
+              "compromise-isolation property of the federation."
+    end
+
     # Explicit node_id → node_atom mapping for transport routing.
     # When provided, the transport uses this map instead of parsing node names.
     peer_nodes = Keyword.get(opts, :peer_nodes, %{})
