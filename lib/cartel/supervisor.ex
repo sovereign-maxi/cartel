@@ -98,7 +98,7 @@ defmodule Cartel.Supervisor do
       # 4. Transport nonce table — owned independently of the signing
       #    backend so the signed transport is usable regardless of
       #    whether Hydra is in play.
-      Cartel.Adapters.Transport.NonceTable
+      Cartel.Adapters.Transport.Nonce
     ]
 
     signing_children = signing_children(signing_backend, config, pubsub_name)

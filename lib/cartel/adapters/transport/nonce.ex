@@ -1,4 +1,4 @@
-defmodule Cartel.Adapters.Transport.NonceTable do
+defmodule Cartel.Adapters.Transport.Nonce do
   @moduledoc """
   Owns the named ETS table used by `Cartel.Adapters.Transport` for
   message-nonce replay protection.
