@@ -93,7 +93,12 @@ defmodule Cartel.Supervisor do
       {Cartel.Cluster, peers: peers},
 
       # 3. Key store (receives pre-derived encryption key, never the raw passphrase)
-      {Cartel.KeyStore, encryption_key: config.encryption_key, data_dir: config.data_dir}
+      {Cartel.KeyStore, encryption_key: config.encryption_key, data_dir: config.data_dir},
+
+      # 4. Transport nonce table — owned independently of the signing
+      #    backend so the signed transport is usable regardless of
+      #    whether Hydra is in play.
+      Cartel.Adapters.Transport.NonceTable
     ]
 
     signing_children = signing_children(signing_backend, config, pubsub_name)

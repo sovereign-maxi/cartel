@@ -15,11 +15,21 @@ defmodule Cartel.Adapters.Store do
 
   @impl GenServer
   def init(_opts) do
-    :ets.new(Cartel.Adapters.Store.Configs, [:set, :public, :named_table, read_concurrency: true])
+    case :ets.info(Cartel.Adapters.Store.Configs) do
+      :undefined ->
+        :ets.new(Cartel.Adapters.Store.Configs, [
+          :set,
+          :public,
+          :named_table,
+          read_concurrency: true
+        ])
 
-    # Transport nonce table — created here (at startup) to avoid TOCTOU
-    # race in ensure_nonce_table when concurrent messages arrive.
-    :ets.new(Cartel.Adapters.Transport.Nonces, [:set, :public, :named_table])
+      _existing ->
+        :ok
+    end
+
+    # Transport's nonce table is owned by Cartel.Adapters.Transport.NonceTable
+    # (always-on) so the signed transport works under any signing_backend.
 
     {:ok, %{}}
   end
