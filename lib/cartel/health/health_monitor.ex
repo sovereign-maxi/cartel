@@ -8,13 +8,13 @@ defmodule Cartel.Health.HealthMonitor do
 
   ## Options
 
-  - `:transport` — Module implementing `Hydra.Transport` (required)
-  - `:pubsub` — PubSub registry name (required)
-  - `:node_id` — This node's ID (required)
-  - `:heartbeat_ms` — Heartbeat interval in milliseconds (default: 5_000)
-  - `:threshold` — Quorum threshold (default: 1)
-  - `:peer_ids` — List of known peer IDs (default: [])
-  - `:name` — GenServer name (default: `__MODULE__`)
+  * `:transport`: module implementing `Hydra.Transport` (required)
+  * `:pubsub`: PubSub registry name (required)
+  * `:node_id`: this node's ID (required)
+  * `:heartbeat_ms`: heartbeat interval in milliseconds (default: 5_000)
+  * `:threshold`: quorum threshold (default: 1)
+  * `:peer_ids`: list of known peer IDs (default: [])
+  * `:name`: GenServer name (default: `__MODULE__`)
   """
 
   use GenServer

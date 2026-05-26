@@ -2,7 +2,7 @@
 
 Federation orchestration for threshold-signed distributed systems.
 
-Sits between Hydra (crypto primitives) and product applications. Products define *what* gets signed. Cartel handles *how* -- clustering, key storage, mesh verification, quorum tracking.
+A layer above Hydra (crypto primitives) and below product applications. The product decides which messages get signed; cartel runs the orchestration: clustering, key storage, mesh verification, quorum tracking.
 
 ## Installation
 
@@ -47,7 +47,7 @@ end
 | `Cartel.Config` | Runtime configuration struct, validation, PBKDF2 key derivation from passphrase |
 | `Cartel.Product` | Behaviour for product integration (`use Cartel.Product` for defaults) |
 | `Cartel.Supervisor` | `rest_for_one` supervisor for the federation runtime |
-| `Cartel.Cluster` | BEAM cluster formation -- connects to peer nodes via `Node.connect/1` |
+| `Cartel.Cluster` | BEAM cluster formation; connects to peer nodes via `Node.connect/1` |
 | `Cartel.Bootstrap` | Mesh connectivity verification, sets federation status to operational |
 | `Cartel.KeyStore` | Encrypted key share persistence (AES-256-GCM, PBKDF2) |
 | `Cartel.KeyStore.Crypto` | Encryption primitives: AES-256-GCM + PBKDF2 key derivation |
@@ -110,13 +110,13 @@ children = [
 
 The `rest_for_one` supervisor starts children in order:
 
-1. **Config** agent -- validated runtime configuration
-2. **Cluster** -- connects to BEAM peer nodes
-3. **KeyStore** -- encrypted key share persistence
-4. **Adapters.Store** -- ETS-backed Hydra.Store
-5. **Hydra.Supervisor** -- ThresholdSigner, PubSub
-6. **HealthMonitor** -- heartbeat-based node liveness and quorum tracking
-7. **Events.Bridge** -- Hydra PubSub to product events
+1. **Config** agent: validated runtime configuration
+2. **Cluster**: connects to BEAM peer nodes
+3. **KeyStore**: encrypted key share persistence
+4. **Adapters.Store**: ETS-backed Hydra.Store
+5. **Hydra.Supervisor**: ThresholdSigner, PubSub
+6. **HealthMonitor**: heartbeat-based node liveness and quorum tracking
+7. **Events.Bridge**: Hydra PubSub to product events
 
 ### Public API
 
@@ -136,9 +136,9 @@ Cartel.send_to(2, :type, payload)
 
 ### Key Derivation
 
-All authentication keys are derived from the node passphrase.
-No explicit key configuration needed -- every node can derive every
-other node's public key from the passphrase and their ID:
+Each node derives its own authentication keypair from its
+node-specific passphrase. Peer public keys are exchanged out-of-band
+during initial setup; a node never derives peer private keys.
 
 ```elixir
 alias Cartel.Config
@@ -196,15 +196,15 @@ end
 
 ## Architecture
 
-Cartel is the **orchestration layer** between Hydra and product applications:
+Cartel is the orchestration layer between Hydra and product applications:
 
-- **BEAM distribution** -- native Erlang clustering via `Node.connect/1` and shared cookie
-- **Passphrase-derived auth** -- one shared secret, all keys derived via PBKDF2
-- **Bootstrap** -- mesh connectivity verification (keys are pre-generated offline)
-- **Product callbacks** -- products define WHAT gets signed, Cartel handles HOW
-- **Config via application env** -- all configuration under `:cartel`
-- **Hydra owned internally** -- Cartel starts and manages `Hydra.Supervisor`
-- **Encrypted persistence** -- key shares encrypted at rest with AES-256-GCM + PBKDF2
+* **BEAM distribution**: native Erlang clustering via `Node.connect/1` and a shared cookie
+* **Per-node passphrase auth**: each node has its own passphrase; signing and encryption keys are derived from it via PBKDF2. Peer public keys are exchanged out-of-band, so a compromised node reveals only its own keys.
+* **Bootstrap**: mesh connectivity verification; keys are pre-generated offline
+* **Product callbacks**: the product defines the domain logic the federation runs; cartel handles the orchestration underneath
+* **Config via application env**: all configuration under `:cartel`
+* **Hydra owned internally**: cartel starts and manages `Hydra.Supervisor`
+* **Encrypted persistence**: key shares encrypted at rest with AES-256-GCM
 
 ## Development
 
@@ -237,7 +237,6 @@ mix credo --strict
 defp deps do
   [
     {:hydra, path: "../hydra"},
-    {:core, path: "../core"},
     {:jason, "~> 1.4"},
     {:plug, "~> 1.16"}
   ]

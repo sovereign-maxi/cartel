@@ -71,7 +71,7 @@ defmodule Cartel.KeyStore.CryptoTest do
     end
 
     test "rejects truncated ciphertext as unsupported version" do
-      # Truncated v4 — not enough bytes for iv+tag, falls through to version check
+      # Truncated v4: not enough bytes for iv+tag, falls through to the version check.
       assert {:error, {:unsupported_version, 4}} = Crypto.decrypt(<<4, 0, 0>>, random_key())
     end
   end

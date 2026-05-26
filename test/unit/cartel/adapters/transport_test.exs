@@ -60,8 +60,8 @@ defmodule Cartel.Adapters.TransportTest do
 
   describe "canonical message format" do
     test "different types produce different canonical messages" do
-      # Verify domain separation — two messages with same payload but
-      # different types must produce different canonical bytes.
+      # Verify domain separation: two messages with the same payload
+      # but different types must produce different canonical bytes.
       payload = %{data: "test"}
       ts = System.system_time(:second)
       nonce = :crypto.strong_rand_bytes(16)

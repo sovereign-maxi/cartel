@@ -28,7 +28,7 @@ defmodule Cartel.Adapters.Store do
         :ok
     end
 
-    # Transport's nonce table is owned by Cartel.Adapters.Transport.NonceTable
+    # Transport's nonce table is owned by Cartel.Adapters.Transport.Nonce
     # (always-on) so the signed transport works under any signing_backend.
 
     {:ok, %{}}

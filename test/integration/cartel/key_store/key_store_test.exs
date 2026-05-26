@@ -47,7 +47,7 @@ defmodule Cartel.KeyStoreIntegrationTest do
   end
 
   test "creates key_shares subdirectory automatically" do
-    # The setup already creates a fresh data dir — verify the key_shares subdir exists
+    # The setup already creates a fresh data dir; verify the key_shares subdir exists.
     assert File.dir?(Path.join(@test_dir, "key_shares"))
   end
 end

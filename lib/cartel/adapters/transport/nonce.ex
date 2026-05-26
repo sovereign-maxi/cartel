@@ -9,8 +9,8 @@ defmodule Cartel.Adapters.Transport.Nonce do
   mode uses Transport for product-level federation messaging
   (e.g. peer-to-peer Monero multisig coordination).
 
-  The table itself is `:set, :public, :named_table` — Transport
-  performs all reads/writes directly via the table name.
+  The table itself is `:set, :public, :named_table`; Transport
+  performs all reads and writes directly via the table name.
   """
 
   use GenServer

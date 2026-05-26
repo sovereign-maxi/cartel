@@ -223,7 +223,7 @@ defmodule Cartel.Health.HealthMonitorTest do
         {:federation_message, "peer-1", :heartbeat, %{node_id: "peer-1", uptime: 2}}
       )
 
-      # Still offline — heartbeat was rate limited.
+      # Still offline; the heartbeat was rate-limited.
       assert HealthMonitor.peer_status("peer-1", name) == :offline
     end
   end

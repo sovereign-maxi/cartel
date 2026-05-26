@@ -3,8 +3,8 @@ defmodule Cartel.KeyStore do
   Encrypted key share persistence.
 
   Encrypts key shares at rest using AES-256-GCM with a pre-derived
-  master encryption key. The raw passphrase is never stored — only
-  the derived key is held in GenServer state.
+  master encryption key. GenServer state holds the derived key; the
+  raw passphrase is consumed before this process starts.
   """
 
   use GenServer
@@ -43,7 +43,8 @@ defmodule Cartel.KeyStore do
     key_dir = Path.join(data_dir, "key_shares")
     File.mkdir_p!(key_dir)
 
-    # Only the derived encryption key is stored — never the passphrase
+    # Only the derived encryption key is held here; the passphrase is
+    # consumed by Config before this process starts.
     {:ok, %{encryption_key: encryption_key, key_dir: key_dir}}
   end
 

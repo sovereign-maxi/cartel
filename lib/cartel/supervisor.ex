@@ -6,27 +6,28 @@ defmodule Cartel.Supervisor do
 
       {Cartel.Supervisor, Application.get_all_env(:cartel)}
 
-  Uses BEAM distribution for inter-node communication.
-  No custom mesh — Erlang handles clustering natively.
+  Inter-node communication runs on BEAM distribution; Erlang handles
+  the clustering layer natively.
 
   ## Signing backends
 
-  Cartel ships with a Hydra/FROST integration but the federation
-  runtime (cluster mesh, encrypted key store, peer health monitoring)
-  is signing-protocol-agnostic. Products that use a different signing
-  primitive — e.g. a Monero-only product calling `Darks.Multisig`
-  directly — opt out of the Hydra integration via:
+  Cartel ships with a Hydra/FROST integration. The federation runtime
+  underneath it (cluster mesh, encrypted key store, peer health
+  monitoring) is signing-protocol-agnostic, so a product using a
+  different signing primitive (e.g. a Monero-only product calling
+  `Darks.Multisig` directly) can opt out of the Hydra integration:
 
       {Cartel.Supervisor, opts ++ [signing_backend: :none]}
 
   When `signing_backend: :none`:
-  - The `Hydra.Supervisor` (ThresholdSigner) child is skipped.
-  - The Hydra `Adapters.Store`, `Events.Bridge`, and `Bootstrap` children
-    are skipped (they exist to mediate Hydra's signing flow).
-  - A bare PubSub registry is started in their place so `HealthMonitor`
-    has a topic bus.
-  - Cluster, KeyStore, HealthMonitor, and the Adapters.Transport module
-    all keep working — those primitives are curve-agnostic.
+
+  * The `Hydra.Supervisor` (ThresholdSigner) child is skipped.
+  * The Hydra `Adapters.Store`, `Events.Bridge`, and `Bootstrap`
+    children are skipped; they exist to mediate Hydra's signing flow.
+  * A bare PubSub registry is started in their place so
+    `HealthMonitor` has a topic bus.
+  * Cluster, KeyStore, HealthMonitor, and the Adapters.Transport
+    module all keep working; those primitives are curve-agnostic.
 
   Default is `signing_backend: :hydra`, preserving the previous
   behaviour for products built on FROST.
@@ -34,18 +35,20 @@ defmodule Cartel.Supervisor do
   ## Supervision tree (rest_for_one)
 
   Always:
-    1. Config Agent — validated runtime configuration
-    2. Cluster — BEAM distribution peer connector
-    3. KeyStore — encrypted key share persistence
-    4. PubSub registry — topic bus (started by Hydra.Supervisor in
+
+    1. Config Agent: validated runtime configuration
+    2. Cluster: BEAM distribution peer connector
+    3. KeyStore: encrypted key share persistence
+    4. PubSub registry: topic bus (started by Hydra.Supervisor in
        `:hydra` mode, started directly here in `:none` mode)
-    5. Health.HealthMonitor — heartbeat-based liveness + quorum tracking
+    5. Health.HealthMonitor: heartbeat-based liveness + quorum tracking
 
   Hydra-specific (only when `signing_backend: :hydra`):
-    - Adapters.Store — ETS-backed Hydra.Store
-    - Hydra.Supervisor — ThresholdSigner + Hydra PubSub
-    - Events.Bridge — Hydra.PubSub → product EventBus translator
-    - Bootstrap — DKG initiator (idle until product calls initiate/2)
+
+    * Adapters.Store: ETS-backed Hydra.Store
+    * Hydra.Supervisor: ThresholdSigner + Hydra PubSub
+    * Events.Bridge: Hydra.PubSub → product EventBus translator
+    * Bootstrap: DKG initiator (idle until product calls initiate/2)
   """
 
   use Supervisor
@@ -95,7 +98,7 @@ defmodule Cartel.Supervisor do
       # 3. Key store (receives pre-derived encryption key, never the raw passphrase)
       {Cartel.KeyStore, encryption_key: config.encryption_key, data_dir: config.data_dir},
 
-      # 4. Transport nonce table — owned independently of the signing
+      # 4. Transport nonce table. Owned independently of the signing
       #    backend so the signed transport is usable regardless of
       #    whether Hydra is in play.
       Cartel.Adapters.Transport.Nonce

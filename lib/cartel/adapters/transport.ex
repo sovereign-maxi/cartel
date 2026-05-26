@@ -65,7 +65,7 @@ defmodule Cartel.Adapters.Transport do
     nodes = Node.list()
 
     if nodes == [] do
-      Logger.warning("Transport: broadcast #{type} — no peers connected")
+      Logger.warning("Transport: broadcast #{type} skipped, no peers connected")
     else
       Logger.info("Transport: broadcast #{type} to #{length(nodes)} peer(s)")
     end
@@ -111,7 +111,7 @@ defmodule Cartel.Adapters.Transport do
          :ok <- verify_signature(config, msg, sig),
          :ok <- verify_and_track_nonce(nonce, ts) do
       check_nonce_table_size()
-      Logger.info("Transport: received #{type} from peer #{from_id} — verified")
+      Logger.info("Transport: received #{type} from peer #{from_id} (verified)")
       dispatch_incoming(from_id, type, payload)
       :ok
     else
@@ -248,7 +248,7 @@ defmodule Cartel.Adapters.Transport do
   defp cleanup_old_nonces do
     cutoff = System.system_time(:second) - @max_message_age_seconds - 5
 
-    # Efficient bulk delete via match spec — no tab2list copy
+    # Bulk delete via match spec; avoids the tab2list copy.
     match_spec = [{{:_, :"$1"}, [{:<, :"$1", cutoff}], [true]}]
     :ets.select_delete(@nonce_table, match_spec)
   rescue
@@ -308,7 +308,7 @@ defmodule Cartel.Adapters.Transport do
     [Cartel.Health.HealthMonitor]
   end
 
-  # Unknown type — drop to prevent mailbox flooding from compromised peers.
+  # Unknown type: drop to prevent mailbox flooding from compromised peers.
   defp dispatch_targets(type) do
     Logger.warning("Transport: dropping message with unknown type #{inspect(type)}")
     []

@@ -2,16 +2,16 @@ defmodule Cartel do
   @moduledoc """
   Federation orchestration for threshold-signed services.
 
-  Cartel uses BEAM distribution for inter-node communication.
-  No custom mesh — Erlang handles clustering natively.
+  Inter-node communication runs on BEAM distribution; Erlang handles
+  the clustering layer natively.
 
   ## Architecture
 
-      Product                    — domain logic, what gets signed
-          |
-      Cartel                     — federation orchestration, bootstrap, key storage
-          |
-      Hydra                      — FROST NIF, DKG math, threshold signing
+      Product   :  domain logic, what gets signed
+        |
+      Cartel    :  federation orchestration, bootstrap, key storage
+        |
+      Hydra     :  FROST NIF, DKG math, threshold signing
   """
 
   alias Cartel.Adapters.Transport
@@ -204,9 +204,9 @@ defmodule Cartel do
   @doc """
   Decompose a MuSig2 session for threshold signing (BIP-327).
 
-  Returns `{:ok, {pub_nonce, nonce_scalar, effective_challenge}}`.
-  No secret key needed — the federation computes `challenge * x` via
-  threshold scalar multiplication.
+  Returns `{:ok, {pub_nonce, nonce_scalar, effective_challenge}}`. The
+  federation computes `challenge * x` via threshold scalar multiplication,
+  so the secret key never leaves the share holders.
   """
   @spec musig2_prepare_threshold_sign(map()) ::
           {:ok, {binary(), binary(), binary()}} | {:error, term()}

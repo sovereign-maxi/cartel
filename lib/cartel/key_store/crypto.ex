@@ -2,9 +2,10 @@ defmodule Cartel.KeyStore.Crypto do
   @moduledoc """
   AES-256-GCM encryption for key share storage.
 
-  Accepts a pre-derived 32-byte encryption key (from `Cartel.Config.derive_encryption_key/1`).
-  Each encryption uses a fresh random IV. No per-operation PBKDF2 — the key derivation
-  happens once at startup in `Cartel.Config.new!/1`.
+  Accepts a pre-derived 32-byte encryption key (from
+  `Cartel.Config.derive_encryption_key/1`). Each encryption uses a
+  fresh random IV. Key derivation happens once at startup in
+  `Cartel.Config.new!/1`; this module never touches PBKDF2.
 
   Version 4 format (current): version || iv || tag || ciphertext
   Version 3 format (legacy):  version || salt || iv || tag || ciphertext
@@ -50,7 +51,7 @@ defmodule Cartel.KeyStore.Crypto do
     end
   end
 
-  # Version 3 (legacy): passphrase + salt — kept for migration.
+  # Version 3 (legacy): passphrase + salt, kept for migration only.
   # If v3 data is encountered, the caller must re-encrypt with v4.
   def decrypt(
         <<@legacy_version, _salt::binary-size(@legacy_salt_bytes), _iv::binary-size(@iv_bytes),

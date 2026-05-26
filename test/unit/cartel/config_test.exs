@@ -86,7 +86,7 @@ defmodule Cartel.ConfigTest do
       assert byte_size(pub) == 32
     end
 
-    test "deterministic — same inputs produce same keys" do
+    test "deterministic: same inputs produce same keys" do
       passphrase = "deterministic-test-passphrase!!"
       {priv1, pub1} = Config.derive_signing_key(passphrase, 1)
       {priv2, pub2} = Config.derive_signing_key(passphrase, 1)

@@ -46,7 +46,7 @@ defmodule Cartel.Cluster do
       end
     end
 
-    # Always schedule next check — peers can disconnect at any time.
+    # Always schedule the next check; peers can disconnect at any time.
     interval = if Enum.empty?(missing), do: @healthy_check_interval_ms, else: @connect_interval_ms
     Process.send_after(self(), :connect, interval)
 

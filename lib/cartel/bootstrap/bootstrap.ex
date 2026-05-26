@@ -3,8 +3,8 @@ defmodule Cartel.Bootstrap do
   Coordinates federation startup.
 
   Verifies that the BEAM cluster is established (all peers connected)
-  and sets federation status to operational. Key generation is done
-  offline via `scripts/keygen.exs` — no DKG ceremony runs at boot.
+  and sets federation status to operational. Key generation runs
+  offline via `scripts/keygen.exs`; there is no DKG ceremony at boot.
   """
 
   use GenServer

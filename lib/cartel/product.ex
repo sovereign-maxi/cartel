@@ -2,9 +2,10 @@ defmodule Cartel.Product do
   @moduledoc """
   Behaviour that products implement to integrate with Cartel federation.
 
-  Products define WHAT the federation does (blind signing, swap execution, etc.).
-  Cartel handles HOW the federation operates (mesh, auth, key storage).
-  Keys are pre-generated offline and loaded via `Cartel.KeyStore`.
+  The product defines the domain logic the federation runs (blind
+  signing, swap execution, and so on). Cartel runs the orchestration
+  underneath: mesh, auth, key storage. Keys are pre-generated offline
+  and loaded via `Cartel.KeyStore`.
 
   Use `use Cartel.Product` for sensible defaults on optional callbacks.
 

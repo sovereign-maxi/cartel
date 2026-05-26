@@ -2,28 +2,28 @@ defmodule Cartel.Config do
   @moduledoc """
   Validated federation configuration with pre-derived key material.
 
-  Reads from `:cartel` application environment, validates all required
-  fields, derives all cryptographic material from the passphrase, then
-  **discards the passphrase**. The Config struct only holds derived keys.
+  Reads from `:cartel` application environment, validates required
+  fields, derives cryptographic material from the passphrase, then
+  drops the passphrase. The struct only holds derived keys.
 
-  There is no "single node" vs "federated" mode. A 1-of-1 federation
-  is simply a federation with one node. BEAM distribution handles
-  all inter-node communication natively.
+  A 1-of-1 federation runs through the same code path as an n-of-m
+  one. BEAM distribution carries all inter-node communication.
 
   ## Security
 
-  Each node has a UNIQUE passphrase. The raw passphrase is consumed
-  during `new!/1` and never stored. Only derived material is held:
-  - `signing_key` — this node's Ed25519 {priv, pub} pair
-  - `peer_public_keys` — provided explicitly, not derived from passphrase
-  - `encryption_key` — 32-byte AES key for KeyStore encryption
+  Each node has its own passphrase. The raw passphrase is consumed
+  during `new!/1` and never stored. The struct holds only:
+
+  * `signing_key` (this node's Ed25519 keypair),
+  * `peer_public_keys` (provided explicitly, not derived),
+  * `encryption_key` (32-byte AES key for KeyStore encryption).
 
   Both signing and encryption keys use PBKDF2-HMAC-SHA256 with 600K
-  iterations for brute-force resistance. Peer public keys are exchanged
-  out-of-band during initial setup.
+  iterations. Peer public keys are exchanged out-of-band during
+  initial setup.
 
-  A compromised node reveals only its own keys. It cannot derive
-  other nodes' private keys or reconstruct their passphrases.
+  Compromise of one node reveals only that node's keys; the others'
+  private material is not derivable from what's stored locally.
   """
 
   @enforce_keys [
@@ -76,13 +76,14 @@ defmodule Cartel.Config do
   Builds and validates a Config from keyword options.
 
   Derives this node's cryptographic material from `node_passphrase`,
-  then discards the passphrase. Each node MUST have a unique passphrase —
-  the passphrase is per-node, not shared across the federation.
+  then drops the passphrase. Each node has its own passphrase; the
+  passphrase is per-node, not federation-wide.
 
-  Peer public keys are provided explicitly via `:peer_public_keys` (a map of
-  `%{peer_id => public_key_binary}`). These are exchanged out-of-band
-  during initial federation setup. This ensures that a compromised node
-  cannot derive other nodes' private keys.
+  Peer public keys are provided explicitly via `:peer_public_keys` as
+  a map of `%{peer_id => public_key_binary}`, exchanged out-of-band
+  during initial federation setup. Keeping them external (rather than
+  deriving them from a shared passphrase) means a compromised node
+  cannot reconstruct peer private keys.
 
   Raises on invalid configuration.
   """
@@ -96,34 +97,34 @@ defmodule Cartel.Config do
 
     validate_raw!(n, t, node_id, passphrase, product_module)
 
-    # Derive THIS node's key material only — never derive peer private keys
+    # Derive this node's key material; peer private keys are never
+    # derivable from data held locally.
     signing_key = derive_signing_key(passphrase, node_id)
     encryption_key = derive_encryption_key(passphrase, node_id)
 
-    # Peer public keys must be provided explicitly (not derived from passphrase)
     peer_public_keys = Keyword.get(opts, :peer_public_keys, %{})
     validate_peer_keys!(peer_public_keys, n, node_id)
 
-    # If any peer's pubkey matches this node's, the operator reused the
-    # same passphrase across nodes. Derived keys would be salted by
-    # node_id and so still differ across the federation, but the
-    # underlying entropy source would not — compromise of one
-    # passphrase would yield every node's signing material. Refuse to
-    # boot rather than silently accept the downgrade.
+    # Refuse to boot if any peer's configured pubkey matches the one
+    # this node just derived. That collision means the operator reused
+    # the same passphrase across nodes: derived keys are salted by
+    # node_id and so still differ on paper, but the underlying entropy
+    # source is shared, and compromise of one node yields every node's
+    # signing material.
     {_priv, my_pub} = signing_key
 
     if my_pub in Map.values(peer_public_keys) do
       raise ArgumentError,
             "Cartel: this node's derived public key matches one of the configured peers. " <>
-              "Each node MUST have a unique node_passphrase — passphrase reuse defeats the " <>
+              "Each node needs its own node_passphrase; passphrase reuse defeats the " <>
               "compromise-isolation property of the federation."
     end
 
-    # Explicit node_id → node_atom mapping for transport routing.
-    # When provided, the transport uses this map instead of parsing node names.
+    # Explicit node_id → node_atom map for transport routing. When set,
+    # the transport uses this instead of parsing node names.
     peer_nodes = Keyword.get(opts, :peer_nodes, %{})
 
-    # Passphrase is NOT stored — only derived material
+    # Passphrase is consumed; only derived material is retained.
     %__MODULE__{
       product_module: product_module,
       n: n,
@@ -157,8 +158,9 @@ defmodule Cartel.Config do
   @doc """
   Derives the public key for a node from a passphrase.
 
-  Intended for initial key exchange only — use this to generate YOUR
-  public key to share with peers, not to derive peers' keys.
+  Intended for initial key exchange only: use this to generate the
+  public key for sharing with peers, not to derive peer keys from a
+  shared secret.
   """
   @spec derive_public_key(binary(), pos_integer()) :: binary()
   def derive_public_key(passphrase, node_id) do
