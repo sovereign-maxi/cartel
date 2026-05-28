@@ -43,10 +43,8 @@ defmodule Cartel.Config do
     :signing_key,
     :encryption_key,
     :data_dir,
-    :dkg_transport_secret,
     peer_public_keys: %{},
-    peer_nodes: %{},
-    signing_timeout_ms: 10_000
+    peer_nodes: %{}
   ]
 
   @type t :: %__MODULE__{
@@ -58,8 +56,7 @@ defmodule Cartel.Config do
           encryption_key: binary(),
           peer_public_keys: %{pos_integer() => binary()},
           peer_nodes: %{pos_integer() => atom()},
-          data_dir: String.t() | nil,
-          signing_timeout_ms: pos_integer()
+          data_dir: String.t() | nil
         }
 
   defimpl Inspect do
@@ -134,9 +131,7 @@ defmodule Cartel.Config do
       encryption_key: encryption_key,
       peer_public_keys: peer_public_keys,
       peer_nodes: peer_nodes,
-      data_dir: Keyword.get(opts, :data_dir, "data"),
-      signing_timeout_ms: Keyword.get(opts, :signing_timeout_ms, 10_000),
-      dkg_transport_secret: Keyword.get(opts, :dkg_transport_secret)
+      data_dir: Keyword.get(opts, :data_dir, "data")
     }
   end
 
