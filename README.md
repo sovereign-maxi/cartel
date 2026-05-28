@@ -1,12 +1,13 @@
 # Cartel
 
-Federation orchestration for threshold-signed distributed systems.
+BEAM federation orchestration for distributed Elixir applications.
 
-A layer above Hydra (crypto primitives) and below product applications. The product decides which messages get signed; cartel runs the orchestration: clustering, key storage, mesh verification, quorum tracking.
+Cluster mesh, signed inter-node transport, encrypted key-share storage,
+peer health monitoring, federation event bus. Chain-agnostic — products
+plug their own signing backend on top (Monero multisig via `darks`,
+FROST via `hydra`, anything else).
 
 ## Installation
-
-Add `cartel` to your dependencies in `mix.exs`:
 
 ```elixir
 def deps do
@@ -32,10 +33,10 @@ end
 │  │(mesh verify) │  │ (AES-256-GCM)│  │   (heartbeat)        │   │
 │  └──────────────┘  └──────────────┘  └──────────────────────┘   │
 │                                                                 │
-│  ┌──────────────┐  ┌──────────────┐                             │
-│  │   Adapters   │  │    Events    │                             │
-│  │(Store+Trans) │  │   (bridge)   │                             │
-│  └──────────────┘  └──────────────┘                             │
+│  ┌──────────────┐  ┌──────────────────────────────────────┐     │
+│  │  Transport   │  │            Events.Bus                │     │
+│  │   (signed)   │  │   (Registry-based pub/sub)           │     │
+│  └──────────────┘  └──────────────────────────────────────┘     │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -51,10 +52,12 @@ end
 | `Cartel.Bootstrap` | Mesh connectivity verification, sets federation status to operational |
 | `Cartel.KeyStore` | Encrypted key share persistence (AES-256-GCM, PBKDF2) |
 | `Cartel.KeyStore.Crypto` | Encryption primitives: AES-256-GCM + PBKDF2 key derivation |
-| `Cartel.Adapters.Transport` | Implements `Hydra.Transport` via BEAM distribution |
-| `Cartel.Adapters.Store` | Implements `Hydra.Store` via ETS + KeyStore delegation |
-| `Cartel.Events.Bridge` | Hydra PubSub to product EventBus translation |
-| `Cartel.Health.HealthMonitor` | Heartbeat-based node liveness, quorum tracking, and status events |
+| `Cartel.Transport` | Behaviour for the inter-node message transport |
+| `Cartel.Adapters.Transport` | Default `Cartel.Transport` impl: BEAM distribution + Ed25519-signed messages |
+| `Cartel.Adapters.Transport.Nonce` | Owns the named ETS table for transport-message replay protection |
+| `Cartel.Events.Bus` | Registry-based pub/sub for federation events |
+| `Cartel.Events` | Event structs (`PeerDown`, `PeerRecovered`, `QuorumLost`, `QuorumRestored`) |
+| `Cartel.Health.HealthMonitor` | Heartbeat-based node liveness, quorum tracking, event publication |
 
 ## Usage
 
@@ -70,32 +73,28 @@ config :cartel,
   node_id: 1,
   node_passphrase: System.get_env("NODE_PASSPHRASE"),
   data_dir: "/home/app/data",
-  signing_timeout_ms: 10_000,
   peers: [:app_g2@hostname, :app_g3@hostname]
 ```
 
 ### Product Behaviour
 
-Products implement `Cartel.Product` to define domain-specific federation logic:
+Products implement `Cartel.Product` to handle mesh messages. The only
+required callback is `handle_mesh_message/3`:
 
 ```elixir
 defmodule MyApp.FederationHandler do
   use Cartel.Product
 
   @impl Cartel.Product
-  def handle_signing_request(%{message: msg}, _ctx) do
-    {:sign, msg}
+  def handle_mesh_message(type, payload, from_peer) do
+    # Product-specific message dispatch
+    :ok
   end
-
-  @impl Cartel.Product
-  def on_signature_complete(_request, signature, _meta) do
-    MyApp.SigningService.deliver(signature)
-  end
-
-  @impl Cartel.Product
-  def event_bus, do: MyApp.Events.EventBus
 end
 ```
+
+`use Cartel.Product` provides a default no-op implementation; products
+without product-level mesh messages can drop the `@impl` override.
 
 ### Supervisor
 
@@ -113,32 +112,31 @@ The `rest_for_one` supervisor starts children in order:
 1. **Config** agent: validated runtime configuration
 2. **Cluster**: connects to BEAM peer nodes
 3. **KeyStore**: encrypted key share persistence
-4. **Adapters.Store**: ETS-backed Hydra.Store
-5. **Hydra.Supervisor**: ThresholdSigner, PubSub
-6. **HealthMonitor**: heartbeat-based node liveness and quorum tracking
-7. **Events.Bridge**: Hydra PubSub to product events
+4. **Adapters.Transport.Nonce**: ETS table for replay protection
+5. **Events.Bus**: registry-based pub/sub for federation events
+6. **Bootstrap**: mesh-readiness check (idle until product calls `initiate/2`)
+7. **HealthMonitor**: heartbeat-based node liveness and quorum tracking
 
 ### Public API
 
 ```elixir
 alias Cartel
 
-# Query cluster status
 Cartel.connected_peers()  # [:app_g2@host, :app_g3@host]
 Cartel.connected_count()  # 2
 Cartel.quorum?()          # true
-Cartel.status()           # %{node_id: 1, connected: 2, quorum: true, ...}
+Cartel.status()           # :active
 
-# Send messages via BEAM distribution
+# Send messages via the signed BEAM-distribution transport
 Cartel.broadcast(:type, payload)
 Cartel.send_to(2, :type, payload)
 ```
 
 ### Key Derivation
 
-Each node derives its own authentication keypair from its
-node-specific passphrase. Peer public keys are exchanged out-of-band
-during initial setup; a node never derives peer private keys.
+Each node derives its own authentication keypair from its node-specific
+passphrase. Peer public keys are exchanged out-of-band during initial
+setup; a node never derives peer private keys.
 
 ```elixir
 alias Cartel.Config
@@ -152,83 +150,47 @@ alias Cartel.Config
 ```elixir
 alias Cartel.KeyStore
 
-# Store an encrypted key share
 KeyStore.store("keyset-abc", key_share_bytes)
-
-# Load and decrypt
 {:ok, key_share} = KeyStore.load("keyset-abc")
-
-# Secure delete (overwrite before removal)
 KeyStore.delete("keyset-abc")
 ```
 
-### Events
+### Federation Events
 
-Cartel bridges Hydra events to product applications via `Events.Bridge`.
-Products implement `translate_event/1` to map Hydra events (e.g.,
-`Cartel.Events.QuorumLost`, `Cartel.Events.PeerDown`) into
-product-specific event structs published on the product's EventBus.
-
-## Behaviours
-
-### Product
-
-The product app implements `Cartel.Product`:
+`Cartel.Health.HealthMonitor` publishes `PeerDown`, `PeerRecovered`,
+`QuorumLost`, and `QuorumRestored` events on the `Cartel.Events.Bus`
+registry. Subscribe and consume from the product:
 
 ```elixir
-defmodule MyApp.FederationHandler do
-  use Cartel.Product
+def init(_) do
+  Cartel.Events.Bus.subscribe(Cartel.Events.Bus.Registry, :peer)
+  Cartel.Events.Bus.subscribe(Cartel.Events.Bus.Registry, :quorum)
+  {:ok, %{}}
+end
 
-  # Required
-  @impl Cartel.Product
-  def handle_signing_request(request, context), do: ...
-  def on_signature_complete(request, signature, metadata), do: ...
-  def event_bus, do: ...
-
-  # Optional (defaults provided by `use Cartel.Product`)
-  def on_signature_failed(request, reason), do: :ok
-  def translate_event(event), do: []
-  def health_check, do: :healthy
-  def on_membership_change(change, details), do: :ok
-  def handle_mesh_message(type, payload, from), do: :ok
+def handle_info({Cartel.Events.Bus, :peer, %Cartel.Events.PeerDown{}}, state) do
+  # ...
+  {:noreply, state}
 end
 ```
 
 ## Architecture
 
-Cartel is the orchestration layer between Hydra and product applications:
-
-* **BEAM distribution**: native Erlang clustering via `Node.connect/1` and a shared cookie
-* **Per-node passphrase auth**: each node has its own passphrase; signing and encryption keys are derived from it via PBKDF2. Peer public keys are exchanged out-of-band, so a compromised node reveals only its own keys.
-* **Bootstrap**: mesh connectivity verification; keys are pre-generated offline
-* **Product callbacks**: the product defines the domain logic the federation runs; cartel handles the orchestration underneath
-* **Config via application env**: all configuration under `:cartel`
-* **Hydra owned internally**: cartel starts and manages `Hydra.Supervisor`
-* **Encrypted persistence**: key shares encrypted at rest with AES-256-GCM
+* **BEAM distribution**: native Erlang clustering via `Node.connect/1` + shared cookie.
+* **Per-node passphrase auth**: each node has its own passphrase; signing and encryption keys derive from it via PBKDF2. Peer public keys are exchanged out-of-band, so a compromised node reveals only its own keys.
+* **Signed transport**: every inter-node message carries an Ed25519 signature over a canonical, deterministic message envelope. Receivers verify the signature, check timestamp freshness (30s window), and reject replayed nonces before dispatch.
+* **Bootstrap**: mesh-connectivity verification; keys are pre-generated offline.
+* **Encrypted persistence**: key shares encrypted at rest with AES-256-GCM.
+* **Chain-agnostic**: cartel does not bundle a signing protocol. Products wire their own (FROST via `hydra`, Monero multisig via `darks`, etc.) on top.
 
 ## Development
 
-### Pre-commit Hook
-
 ```bash
-# Enable pre-commit hooks (format, credo, tests)
-git config core.hooksPath hooks
-```
-
-### Testing
-
-```bash
-# Run all tests
-mix test
-
-# Unit tests (pure functions)
-mix test test/unit/
-
-# Integration tests (stateful GenServers)
-mix test test/integration/
-
-# Check code style
-mix credo --strict
+mix test                # all tests
+mix test test/unit/     # unit tests (pure)
+mix test test/integration/  # integration tests
+mix credo --strict      # lint
+mix dialyzer            # type checking
 ```
 
 ## Dependencies
@@ -236,7 +198,6 @@ mix credo --strict
 ```elixir
 defp deps do
   [
-    {:hydra, path: "../hydra"},
     {:jason, "~> 1.4"},
     {:plug, "~> 1.16"}
   ]
