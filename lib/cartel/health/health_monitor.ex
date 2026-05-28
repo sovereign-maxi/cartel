@@ -4,12 +4,13 @@ defmodule Cartel.Health.HealthMonitor do
 
   Sends heartbeats at a configurable interval to all peers via `Transport`
   and monitors responses to detect offline nodes. Publishes `PeerDown`,
-  `PeerRecovered`, `QuorumLost`, and `QuorumRestored` events via PubSub.
+  `PeerRecovered`, `QuorumLost`, and `QuorumRestored` events via
+  `Cartel.Events.Bus`.
 
   ## Options
 
-  * `:transport`: module implementing `Hydra.Transport` (required)
-  * `:pubsub`: PubSub registry name (required)
+  * `:transport`: module implementing `Cartel.Transport` (required)
+  * `:pubsub`: registry name for the `Cartel.Events.Bus` (required)
   * `:node_id`: this node's ID (required)
   * `:heartbeat_ms`: heartbeat interval in milliseconds (default: 5_000)
   * `:threshold`: quorum threshold (default: 1)
@@ -20,7 +21,7 @@ defmodule Cartel.Health.HealthMonitor do
   use GenServer
 
   alias Cartel.Events
-  alias Hydra.PubSub
+  alias Cartel.Events.Bus
 
   require Logger
 
@@ -245,7 +246,7 @@ defmodule Cartel.Health.HealthMonitor do
   end
 
   defp notify(state, topic, event) do
-    PubSub.publish(state.pubsub, topic, event)
+    Bus.publish(state.pubsub, topic, event)
   end
 
   defp schedule_heartbeat(interval) do

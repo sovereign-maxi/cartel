@@ -1,6 +1,6 @@
 defmodule Cartel.Adapters.Transport do
   @moduledoc """
-  Implements `Hydra.Transport` via BEAM distribution with signed messages.
+  Implements `Cartel.Transport` via BEAM distribution with signed messages.
 
   Intra-cluster: native Erlang distribution (same cookie, localhost).
   Inter-cluster: Erlang distribution over clearnet IPs.
@@ -18,7 +18,7 @@ defmodule Cartel.Adapters.Transport do
   without a node's passphrase-derived signing key.
   """
 
-  @behaviour Hydra.Transport
+  @behaviour Cartel.Transport
 
   alias Cartel.Supervisor, as: CartelSupervisor
 
@@ -28,7 +28,7 @@ defmodule Cartel.Adapters.Transport do
   @max_nonce_table_size 100_000
   @nonce_table Cartel.Adapters.Transport.Nonces
 
-  @impl Hydra.Transport
+  @impl Cartel.Transport
   def send_message(peer_id, type, payload) do
     case peer_node(peer_id) do
       nil ->
@@ -58,7 +58,7 @@ defmodule Cartel.Adapters.Transport do
     end
   end
 
-  @impl Hydra.Transport
+  @impl Cartel.Transport
   def broadcast(type, payload) do
     config = CartelSupervisor.config()
     signed = sign_message(config, type, payload)
@@ -77,7 +77,7 @@ defmodule Cartel.Adapters.Transport do
     :ok
   end
 
-  @impl Hydra.Transport
+  @impl Cartel.Transport
   def connected_peers do
     config = CartelSupervisor.config()
     connected = MapSet.new(Node.list())

@@ -247,14 +247,14 @@ end
 
 # Minimal mock transport for health monitor tests.
 defmodule Cartel.Test.MockTransport do
-  @behaviour Hydra.Transport
+  @behaviour Cartel.Transport
 
-  @impl Hydra.Transport
+  @impl Cartel.Transport
   def broadcast(_type, _payload), do: :ok
 
-  @impl Hydra.Transport
+  @impl Cartel.Transport
   def send_message(_node_id, _type, _payload), do: :ok
 
-  @impl Hydra.Transport
+  @impl Cartel.Transport
   def connected_peers, do: []
 end
