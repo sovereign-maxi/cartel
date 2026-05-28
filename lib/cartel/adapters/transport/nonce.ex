@@ -3,11 +3,10 @@ defmodule Cartel.Adapters.Transport.Nonce do
   Owns the named ETS table used by `Cartel.Adapters.Transport` for
   message-nonce replay protection.
 
-  Lives in its own tiny GenServer (rather than inside `Adapters.Store`)
-  so the signed transport works regardless of which signing backend
-  is in use. `:hydra` mode uses Transport for FROST messaging; `:none`
-  mode uses Transport for product-level federation messaging
-  (e.g. peer-to-peer Monero multisig coordination).
+  Lives in its own tiny GenServer so the signed transport works
+  independently of whatever signing backend the product wires on
+  top of cartel (heartbeats and product-level federation messaging
+  both go through Transport regardless).
 
   The table itself is `:set, :public, :named_table`; Transport
   performs all reads and writes directly via the table name.

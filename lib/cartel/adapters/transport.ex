@@ -91,8 +91,10 @@ defmodule Cartel.Adapters.Transport do
   Receives and verifies a signed federation message from a peer.
 
   Called via `:rpc` from remote nodes. Verifies the Ed25519 signature
-  against the claimed sender's pre-exchanged public key, checks timestamp
-  freshness, then dispatches to Hydra processes.
+  against the claimed sender's pre-exchanged public key, checks
+  timestamp freshness, then dispatches to the appropriate
+  cartel-internal process (HealthMonitor) or the product's
+  `handle_mesh_message/3` callback.
   """
   @spec receive_message(map()) :: :ok | {:error, term()}
   def receive_message(%{
@@ -269,6 +271,11 @@ defmodule Cartel.Adapters.Transport do
     end
   end
 
+  # Product-level message types are dispatched to the product's
+  # `handle_mesh_message/3` callback. The known-atom list covers
+  # types that products historically sent unwrapped; new products
+  # should prefer the `{:product, type}` envelope so cartel doesn't
+  # need to track per-product taxonomy here.
   defp product_message?(type)
        when type in [
               :consensus_propose,
@@ -277,7 +284,6 @@ defmodule Cartel.Adapters.Transport do
               :state_root_announce,
               :recovery_log_request,
               :recovery_log_response,
-              :dkg_barrier_ready,
               :spent_replicate,
               :spent_ack,
               :attestation_request,
@@ -289,26 +295,16 @@ defmodule Cartel.Adapters.Transport do
   defp product_message?({:product, _product_type}), do: true
   defp product_message?(_other), do: false
 
-  defp dispatch_targets(type)
-       when type in [:dkg_commitment, :dkg_commit, :dkg_share, :dkg_complete] do
-    [Hydra.DKG]
-  end
-
-  defp dispatch_targets(type) when type in [:reshare_commitment, :reshare_share] do
-    [Hydra.DKG.ReshareCoordinator]
-  end
-
-  defp dispatch_targets(type)
-       when type in [:sign_nonce, :sign_partial, :sign_request, :sign_complete] do
-    [Hydra.ThresholdSigner]
-  end
-
+  # Cartel-internal message types. The only one currently is the
+  # HealthMonitor heartbeat family — peer liveness is owned by
+  # cartel itself. Everything else falls through to the unknown
+  # clause and is dropped to prevent mailbox flooding from
+  # compromised peers.
   defp dispatch_targets(type)
        when type in [:heartbeat, :health_ping, :health_pong, :health_status] do
     [Cartel.Health.HealthMonitor]
   end
 
-  # Unknown type: drop to prevent mailbox flooding from compromised peers.
   defp dispatch_targets(type) do
     Logger.warning("Transport: dropping message with unknown type #{inspect(type)}")
     []

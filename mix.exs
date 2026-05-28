@@ -25,7 +25,6 @@ defmodule Cartel.MixProject do
 
   defp deps do
     [
-      {:hydra, path: "../hydra"},
       {:jason, "~> 1.4"},
       {:plug, "~> 1.16"},
 
