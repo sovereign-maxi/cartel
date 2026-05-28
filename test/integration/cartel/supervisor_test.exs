@@ -8,15 +8,6 @@ defmodule Cartel.SupervisorIntegrationTest do
 
   defmodule TestProduct do
     use Cartel.Product
-
-    @impl Cartel.Product
-    def handle_signing_request(_request, _context), do: {:reject, :not_implemented}
-
-    @impl Cartel.Product
-    def on_signature_complete(_request, _signature, _metadata), do: :ok
-
-    @impl Cartel.Product
-    def event_bus, do: __MODULE__
   end
 
   defp config_opts(extra \\ []) do
