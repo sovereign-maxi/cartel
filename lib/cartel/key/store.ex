@@ -1,4 +1,4 @@
-defmodule Cartel.KeyStore do
+defmodule Cartel.Key.Store do
   @moduledoc """
   Encrypted key share persistence.
 
@@ -9,7 +9,7 @@ defmodule Cartel.KeyStore do
 
   use GenServer
 
-  alias Cartel.KeyStore.Crypto
+  alias Cartel.Key.Crypto
 
   require Logger
 

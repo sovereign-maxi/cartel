@@ -53,8 +53,8 @@ defmodule Cartel.SupervisorIntegrationTest do
       assert {:ok, _pid} = Cartel.Supervisor.start_link(opts)
 
       ids = child_ids()
-      assert Cartel.KeyStore in ids
-      assert Cartel.Health.HealthMonitor in ids
+      assert Cartel.Key.Store in ids
+      assert Cartel.Health.Monitor in ids
       assert Cartel.Bootstrap in ids
       assert Cartel.Adapters.Transport.Nonce in ids
     end

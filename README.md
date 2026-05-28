@@ -29,7 +29,7 @@ end
 │  └──────────────┘  └──────────────┘  └──────────────────────┘   │
 │                                                                 │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────────────┐   │
-│  │  Bootstrap   │  │   KeyStore   │  │   HealthMonitor      │   │
+│  │  Bootstrap   │  │   Key.Store   │  │   Health.Monitor      │   │
 │  │(mesh verify) │  │ (AES-256-GCM)│  │   (heartbeat)        │   │
 │  └──────────────┘  └──────────────┘  └──────────────────────┘   │
 │                                                                 │
@@ -50,14 +50,14 @@ end
 | `Cartel.Supervisor` | `rest_for_one` supervisor for the federation runtime |
 | `Cartel.Cluster` | BEAM cluster formation; connects to peer nodes via `Node.connect/1` |
 | `Cartel.Bootstrap` | Mesh connectivity verification, sets federation status to operational |
-| `Cartel.KeyStore` | Encrypted key share persistence (AES-256-GCM, PBKDF2) |
-| `Cartel.KeyStore.Crypto` | Encryption primitives: AES-256-GCM + PBKDF2 key derivation |
+| `Cartel.Key.Store` | Encrypted key share persistence (AES-256-GCM, PBKDF2) |
+| `Cartel.Key.Crypto` | Encryption primitives: AES-256-GCM + PBKDF2 key derivation |
 | `Cartel.Transport` | Behaviour for the inter-node message transport |
 | `Cartel.Adapters.Transport` | Default `Cartel.Transport` impl: BEAM distribution + Ed25519-signed messages |
 | `Cartel.Adapters.Transport.Nonce` | Owns the named ETS table for transport-message replay protection |
 | `Cartel.Events.Bus` | Registry-based pub/sub for federation events |
 | `Cartel.Events` | Event structs (`PeerDown`, `PeerRecovered`, `QuorumLost`, `QuorumRestored`) |
-| `Cartel.Health.HealthMonitor` | Heartbeat-based node liveness, quorum tracking, event publication |
+| `Cartel.Health.Monitor` | Heartbeat-based node liveness, quorum tracking, event publication |
 
 ## Usage
 
@@ -111,11 +111,11 @@ The `rest_for_one` supervisor starts children in order:
 
 1. **Config** agent: validated runtime configuration
 2. **Cluster**: connects to BEAM peer nodes
-3. **KeyStore**: encrypted key share persistence
+3. **Key.Store**: encrypted key share persistence
 4. **Adapters.Transport.Nonce**: ETS table for replay protection
 5. **Events.Bus**: registry-based pub/sub for federation events
 6. **Bootstrap**: mesh-readiness check (idle until product calls `initiate/2`)
-7. **HealthMonitor**: heartbeat-based node liveness and quorum tracking
+7. **Health.Monitor**: heartbeat-based node liveness and quorum tracking
 
 ### Public API
 
@@ -148,16 +148,16 @@ alias Cartel.Config
 ### Encrypted Key Storage
 
 ```elixir
-alias Cartel.KeyStore
+alias Cartel.Key.Store
 
-KeyStore.store("keyset-abc", key_share_bytes)
-{:ok, key_share} = KeyStore.load("keyset-abc")
-KeyStore.delete("keyset-abc")
+Store.store("keyset-abc", key_share_bytes)
+{:ok, key_share} = Store.load("keyset-abc")
+Store.delete("keyset-abc")
 ```
 
 ### Federation Events
 
-`Cartel.Health.HealthMonitor` publishes `PeerDown`, `PeerRecovered`,
+`Cartel.Health.Monitor` publishes `PeerDown`, `PeerRecovered`,
 `QuorumLost`, and `QuorumRestored` events on the `Cartel.Events.Bus`
 registry. Subscribe and consume from the product:
 
@@ -185,12 +185,26 @@ end
 
 ## Development
 
+### Pre-commit Hook
+
 ```bash
-mix test                # all tests
-mix test test/unit/     # unit tests (pure)
-mix test test/integration/  # integration tests
-mix credo --strict      # lint
-mix dialyzer            # type checking
+git config core.hooksPath hooks
+```
+
+### Testing
+
+```bash
+# Run all tests
+mix test
+
+# Unit tests (pure functions)
+mix test test/unit/
+
+# Integration tests (stateful GenServers)
+mix test test/integration/
+
+# Check code style
+mix credo --strict
 ```
 
 ## Dependencies

@@ -16,7 +16,7 @@ defmodule Cartel do
   """
 
   alias Cartel.Adapters.Transport
-  alias Cartel.Health.HealthMonitor
+  alias Cartel.Health.Monitor
   alias Cartel.Supervisor, as: CartelSupervisor
 
   require Logger
@@ -69,13 +69,13 @@ defmodule Cartel do
   @doc "Checks if a peer is active (online per the health monitor)."
   @spec peer_active?(term()) :: boolean()
   def peer_active?(peer_id) do
-    HealthMonitor.peer_status(peer_id) == :online
+    Monitor.peer_status(peer_id) == :online
   end
 
   @doc "Returns the count of offline peers from the health monitor."
   @spec offline_peer_count() :: non_neg_integer()
   def offline_peer_count do
-    peers_online = HealthMonitor.online_count()
+    peers_online = Monitor.online_count()
     config = CartelSupervisor.config()
     # online_count excludes self, so total online = peers + 1 (self).
     max(config.n - peers_online - 1, 0)

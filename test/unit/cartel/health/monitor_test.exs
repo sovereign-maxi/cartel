@@ -1,9 +1,9 @@
-defmodule Cartel.Health.HealthMonitorTest do
-  @moduledoc "Unit tests for Cartel.Health.HealthMonitor."
+defmodule Cartel.Health.MonitorTest do
+  @moduledoc "Unit tests for Cartel.Health.Monitor."
 
   use ExUnit.Case, async: true
 
-  alias Cartel.Health.HealthMonitor
+  alias Cartel.Health.Monitor
 
   # --- Helpers ---
 
@@ -18,11 +18,11 @@ defmodule Cartel.Health.HealthMonitorTest do
     name = unique_name(:monitor)
     pubsub = unique_name(:pubsub)
 
-    # HealthMonitor requires a PubSub registry. Start a minimal one.
+    # Monitor requires a PubSub registry. Start a minimal one.
     start_supervised!({Registry, keys: :duplicate, name: pubsub})
 
     {:ok, pid} =
-      HealthMonitor.start_link(
+      Monitor.start_link(
         transport: Cartel.Test.MockTransport,
         pubsub: pubsub,
         node_id: own_id,
@@ -81,7 +81,7 @@ defmodule Cartel.Health.HealthMonitorTest do
 
       send_heartbeat(pid, "peer-1")
 
-      assert HealthMonitor.peer_status("peer-1", name) == :online
+      assert Monitor.peer_status("peer-1", name) == :online
     end
 
     test "multiple peers become online" do
@@ -91,8 +91,8 @@ defmodule Cartel.Health.HealthMonitorTest do
 
       for peer <- peers, do: send_heartbeat(pid, peer)
 
-      assert length(HealthMonitor.online_peers(name)) == 3
-      assert HealthMonitor.online_count(name) == 3
+      assert length(Monitor.online_peers(name)) == 3
+      assert Monitor.online_count(name) == 3
     end
 
     test "accepts heartbeats during bootstrap (empty peer_ids)" do
@@ -100,7 +100,7 @@ defmodule Cartel.Health.HealthMonitorTest do
 
       send_heartbeat(pid, "unknown-peer")
 
-      assert HealthMonitor.peer_status("unknown-peer", name) == :online
+      assert Monitor.peer_status("unknown-peer", name) == :online
     end
 
     test "unknown peer rejected after config is set" do
@@ -112,7 +112,7 @@ defmodule Cartel.Health.HealthMonitorTest do
         {:federation_message, "unknown-peer", :heartbeat, %{node_id: "unknown-peer", uptime: 50}}
       )
 
-      assert HealthMonitor.peer_status("unknown-peer", name) == :unknown
+      assert Monitor.peer_status("unknown-peer", name) == :unknown
     end
   end
 
@@ -125,7 +125,7 @@ defmodule Cartel.Health.HealthMonitorTest do
 
       send_heartbeat(pid, "peer-1")
 
-      online = HealthMonitor.online_peers(name)
+      online = Monitor.online_peers(name)
       assert "peer-1" in online
       refute "peer-2" in online
     end
@@ -133,7 +133,7 @@ defmodule Cartel.Health.HealthMonitorTest do
     test "peer_status returns :unknown for unregistered peer" do
       %{name: name} = start_monitor(peer_ids: ["monitor-own"])
 
-      assert HealthMonitor.peer_status("nonexistent", name) == :unknown
+      assert Monitor.peer_status("nonexistent", name) == :unknown
     end
 
     test "online_count counts correctly" do
@@ -143,7 +143,7 @@ defmodule Cartel.Health.HealthMonitorTest do
       send_heartbeat(pid, "p1")
       send_heartbeat(pid, "p2")
 
-      assert HealthMonitor.online_count(name) == 2
+      assert Monitor.online_count(name) == 2
     end
   end
 
@@ -159,12 +159,12 @@ defmodule Cartel.Health.HealthMonitorTest do
         )
 
       send_heartbeat(pid, "peer-1")
-      assert HealthMonitor.peer_status("peer-1", name) == :online
+      assert Monitor.peer_status("peer-1", name) == :online
 
       age_peer(pid, "peer-1", 50)
       send_and_sync(pid, :heartbeat)
 
-      assert HealthMonitor.peer_status("peer-1", name) == :degraded
+      assert Monitor.peer_status("peer-1", name) == :degraded
     end
 
     test "peer goes offline after offline_after_ms" do
@@ -179,7 +179,7 @@ defmodule Cartel.Health.HealthMonitorTest do
       age_peer(pid, "peer-1", 100)
       send_and_sync(pid, :heartbeat)
 
-      assert HealthMonitor.peer_status("peer-1", name) == :offline
+      assert Monitor.peer_status("peer-1", name) == :offline
     end
 
     test "peer recovers from offline" do
@@ -193,11 +193,11 @@ defmodule Cartel.Health.HealthMonitorTest do
       send_heartbeat(pid, "peer-1")
       age_peer(pid, "peer-1", 100)
       send_and_sync(pid, :heartbeat)
-      assert HealthMonitor.peer_status("peer-1", name) == :offline
+      assert Monitor.peer_status("peer-1", name) == :offline
 
       clear_rate_limit(pid, "peer-1")
       send_heartbeat(pid, "peer-1")
-      assert HealthMonitor.peer_status("peer-1", name) == :online
+      assert Monitor.peer_status("peer-1", name) == :online
     end
   end
 
@@ -209,14 +209,14 @@ defmodule Cartel.Health.HealthMonitorTest do
         start_monitor(peer_ids: ["monitor-own", "peer-1"])
 
       send_heartbeat(pid, "peer-1")
-      assert HealthMonitor.peer_status("peer-1", name) == :online
+      assert Monitor.peer_status("peer-1", name) == :online
 
       :sys.replace_state(pid, fn state ->
         peers = Map.put(state.peers, "peer-1", :offline)
         %{state | peers: peers}
       end)
 
-      assert HealthMonitor.peer_status("peer-1", name) == :offline
+      assert Monitor.peer_status("peer-1", name) == :offline
 
       send_and_sync(
         pid,
@@ -224,7 +224,7 @@ defmodule Cartel.Health.HealthMonitorTest do
       )
 
       # Still offline; the heartbeat was rate-limited.
-      assert HealthMonitor.peer_status("peer-1", name) == :offline
+      assert Monitor.peer_status("peer-1", name) == :offline
     end
   end
 
@@ -240,7 +240,7 @@ defmodule Cartel.Health.HealthMonitorTest do
         {:federation_message, own_id, :heartbeat, %{node_id: own_id, uptime: 1}}
       )
 
-      assert HealthMonitor.peer_status(own_id, name) == :unknown
+      assert Monitor.peer_status(own_id, name) == :unknown
     end
   end
 end

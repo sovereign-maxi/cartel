@@ -1,4 +1,4 @@
-defmodule Cartel.KeyStore.Crypto do
+defmodule Cartel.Key.Crypto do
   @moduledoc """
   AES-256-GCM encryption for key share storage.
 

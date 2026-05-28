@@ -1,4 +1,4 @@
-defmodule Cartel.Health.HealthMonitor do
+defmodule Cartel.Health.Monitor do
   @moduledoc """
   Heartbeat-based liveness detection for cluster peers.
 

@@ -1,7 +1,7 @@
-defmodule Cartel.KeyStore.CryptoTest do
+defmodule Cartel.Key.CryptoTest do
   use ExUnit.Case, async: true
 
-  alias Cartel.KeyStore.Crypto
+  alias Cartel.Key.Crypto
 
   defp random_key, do: :crypto.strong_rand_bytes(32)
 

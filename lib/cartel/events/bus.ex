@@ -6,7 +6,7 @@ defmodule Cartel.Events.Bus do
   `{Cartel.Events.Bus, topic, event}` tuples in the subscriber's
   `handle_info/2`.
 
-  Used by `Cartel.Health.HealthMonitor` to publish `PeerDown`,
+  Used by `Cartel.Health.Monitor` to publish `PeerDown`,
   `PeerRecovered`, `QuorumLost`, and `QuorumRestored` events.
   Products subscribe to a registry name they configure (default
   `Cartel.Events.Bus.Registry`) and consume those events on their

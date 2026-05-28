@@ -302,7 +302,7 @@ defmodule Cartel.Adapters.Transport do
   # compromised peers.
   defp dispatch_targets(type)
        when type in [:heartbeat, :health_ping, :health_pong, :health_status] do
-    [Cartel.Health.HealthMonitor]
+    [Cartel.Health.Monitor]
   end
 
   defp dispatch_targets(type) do

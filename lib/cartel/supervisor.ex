@@ -73,7 +73,7 @@ defmodule Cartel.Supervisor do
       {Cartel.Cluster, peers: peers},
 
       # 3. Key store (receives pre-derived encryption key, never the raw passphrase)
-      {Cartel.KeyStore, encryption_key: config.encryption_key, data_dir: config.data_dir},
+      {Cartel.Key.Store, encryption_key: config.encryption_key, data_dir: config.data_dir},
 
       # 4. Transport nonce table for replay protection
       Cartel.Adapters.Transport.Nonce,
@@ -85,7 +85,7 @@ defmodule Cartel.Supervisor do
       Cartel.Bootstrap,
 
       # 7. Health monitor
-      {Cartel.Health.HealthMonitor,
+      {Cartel.Health.Monitor,
        transport: Cartel.Adapters.Transport,
        pubsub: pubsub_name,
        node_id: config.node_id,
