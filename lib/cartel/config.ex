@@ -138,14 +138,15 @@ defmodule Cartel.Config do
   @doc """
   Derives a node's Ed25519 signing keypair from a passphrase.
 
-  Uses PBKDF2-HMAC-SHA256 with 600K iterations (matching encryption key strength).
+  Uses PBKDF2-HMAC-SHA256 with `pbkdf2_iterations/0` iterations
+  (default 600K, override via `:cartel, :pbkdf2_iterations` env).
   The 32-byte derived key is used as the Ed25519 seed.
   """
   @spec derive_signing_key(binary(), pos_integer()) ::
           {private_key :: binary(), public_key :: binary()}
   def derive_signing_key(passphrase, node_id) when is_binary(passphrase) do
     salt = "#{@signing_key_salt_prefix}:g#{node_id}"
-    seed = :crypto.pbkdf2_hmac(:sha256, passphrase, salt, 600_000, 32)
+    seed = :crypto.pbkdf2_hmac(:sha256, passphrase, salt, pbkdf2_iterations(), 32)
     {pub, priv} = :crypto.generate_key(:eddsa, :ed25519, seed)
     {priv, pub}
   end
@@ -167,7 +168,27 @@ defmodule Cartel.Config do
   @spec derive_encryption_key(binary(), pos_integer()) :: binary()
   def derive_encryption_key(passphrase, node_id) do
     salt = "#{@encryption_key_salt_prefix}:g#{node_id}"
-    :crypto.pbkdf2_hmac(:sha256, passphrase, salt, 600_000, 32)
+    :crypto.pbkdf2_hmac(:sha256, passphrase, salt, pbkdf2_iterations(), 32)
+  end
+
+  @doc """
+  PBKDF2 iteration count for key derivation. Defaults to 600_000
+  (2023 OWASP guidance for PBKDF2-HMAC-SHA256). Override via
+  `:cartel, :pbkdf2_iterations` app env when hardware improves or a
+  local threat model demands a higher work factor. Values below
+  600_000 are rejected as fail-fast protection against
+  misconfiguration.
+  """
+  @spec pbkdf2_iterations() :: pos_integer()
+  def pbkdf2_iterations do
+    n = Application.get_env(:cartel, :pbkdf2_iterations, 600_000)
+
+    if is_integer(n) and n >= 600_000 do
+      n
+    else
+      raise ArgumentError,
+            "cartel :pbkdf2_iterations must be an integer >= 600_000, got #{inspect(n)}"
+    end
   end
 
   @doc "Returns this node's Ed25519 private key."
