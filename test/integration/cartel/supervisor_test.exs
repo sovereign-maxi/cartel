@@ -74,4 +74,46 @@ defmodule Cartel.SupervisorIntegrationTest do
       assert %Cartel.Config{n: 1, t: 1, node_id: 1} = Cartel.Supervisor.config()
     end
   end
+
+  describe "quorum? and connected_guardian_peers/0" do
+    test "quorum? counts only configured peer_nodes, not raw Node.list()" do
+      # Threshold 2, three-node federation. Without any peer_nodes
+      # configured, quorum? must NOT be true just because raw
+      # Node.list() has connected shells attached — an operator
+      # remsh during a double-peer outage historically inflated
+      # this count and re-opened liability intake.
+      opts =
+        config_opts(
+          n: 3,
+          t: 2,
+          node_id: 1,
+          peer_public_keys: %{
+            2 => :crypto.strong_rand_bytes(32),
+            3 => :crypto.strong_rand_bytes(32)
+          },
+          peer_nodes: %{2 => :phantom_guardian_2@nohost, 3 => :phantom_guardian_3@nohost}
+        )
+
+      {:ok, _pid} = Cartel.Supervisor.start_link(opts)
+
+      # Neither phantom guardian is actually reachable. connected_guardian_peers
+      # returns []; connected_guardian_count is 0; quorum? requires
+      # (0 + 1) >= 2 == false.
+      assert Cartel.connected_guardian_peers() == []
+      assert Cartel.connected_guardian_count() == 0
+      refute Cartel.quorum?()
+    end
+
+    test "connected_peers/0 shows the raw distribution view (unfiltered)" do
+      # Diagnostic-only surface — includes anything that completed
+      # distribution auth. Used by dashboards, NOT by quorum?.
+      opts = config_opts()
+      {:ok, _pid} = Cartel.Supervisor.start_link(opts)
+
+      # Raw view. `Node.list()` returns []; we just prove the API
+      # doesn't crash and returns a list regardless of guardian
+      # configuration.
+      assert is_list(Cartel.connected_peers())
+    end
+  end
 end
