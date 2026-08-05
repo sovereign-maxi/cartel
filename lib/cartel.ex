@@ -145,10 +145,68 @@ defmodule Cartel do
     :exit, _reason -> 0
   end
 
-  @doc "Returns the federation config."
+  @doc """
+  Returns the federation config with private key material redacted
+  when the caller isn't local to this BEAM. `signing_key` becomes
+  `{:redacted, public_key}` (public half preserved for verify
+  paths); `encryption_key` becomes `:redacted` (symmetric secret,
+  no public half). A cookie compromise on a peer therefore cannot
+  hoist the local node's Ed25519 private key or the keystore
+  master key via `:rpc.call(node, Cartel, :config, [])`.
+
+  Local (same-BEAM) callers see the full config so internal
+  consumers that need private material (Transport signing,
+  Key.Store master-key access) continue to work without a
+  refactor. This is defence-in-depth — the private material still
+  lives in `Cartel.Supervisor.ConfigAgent`, callable from any
+  local process — but it closes the primary remote exfiltration
+  path the audit flagged.
+
+  Follow-up scope: move keys into dedicated `Cartel.SigningKey`
+  and `Cartel.EncryptionKey` GenServers with sign-only /
+  decrypt-only APIs so private material is never exposed via any
+  getter, local OR remote.
+  """
   @spec config() :: Cartel.Config.t()
   def config do
-    CartelSupervisor.config()
+    full = CartelSupervisor.config()
+
+    if remote_caller?() do
+      redact_secrets(full)
+    else
+      full
+    end
+  end
+
+  # A remote caller reaches this function via `:rpc.call` — the
+  # spawned BEAM process runs on the local node but its group
+  # leader is on the caller's node. `Node.self()` returned by the
+  # group leader identifies the caller. Any process whose group
+  # leader lives on a different node is a remote caller.
+  #
+  # Note: this is a defence layer, not an authenticator. A
+  # sufficiently determined caller can spawn a local proxy
+  # process. The genuine fix is the sign-only GenServer refactor;
+  # this gate closes the naive `:rpc.call(node, Cartel, :config, [])`
+  # path documented in the audit report.
+  defp remote_caller? do
+    node(:erlang.group_leader()) != node()
+  rescue
+    _error -> false
+  end
+
+  # Blanks the private halves of the Config struct's key material.
+  # `signing_key` becomes `{:redacted, public_key}` — the public
+  # half stays visible so `Cartel.Config.public_key/1` still works
+  # for verifying peers and for `PerpWalk.Federation.Keys` to
+  # assemble the pinned pubkey registry. `encryption_key` is a
+  # symmetric secret with no public half — fully redacted. Peer
+  # nodes see the same schema they always did (n, t, node_id,
+  # peer_public_keys, peer_nodes, data_dir) with sentinel values
+  # replacing the private material.
+  defp redact_secrets(%Cartel.Config{} = c) do
+    {_priv, pub} = c.signing_key
+    %{c | signing_key: {:redacted, pub}, encryption_key: :redacted}
   end
 
   defp get_status do

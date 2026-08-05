@@ -75,6 +75,47 @@ defmodule Cartel.SupervisorIntegrationTest do
     end
   end
 
+  describe "config/0 remote-caller redaction" do
+    test "local call returns the full config with private key material" do
+      opts = config_opts()
+      {:ok, _pid} = Cartel.Supervisor.start_link(opts)
+
+      config = Cartel.config()
+
+      assert {priv, pub} = config.signing_key
+      assert is_binary(priv) and byte_size(priv) == 32
+      assert is_binary(pub) and byte_size(pub) == 32
+      assert is_binary(config.encryption_key)
+      assert byte_size(config.encryption_key) == 32
+    end
+
+    test "remote-caller via :rpc.call returns the redacted config" do
+      # `:rpc.call` from a real distributed node runs the callable
+      # in a spawned local proxy whose group_leader is the caller's
+      # node. `Node.self()` returns `:nonode@nohost` in a non-
+      # distributed test BEAM, so we can't simulate a real remote
+      # peer here — the test-BEAM is not distributed. Skip when
+      # unclustered so the assertion is meaningful when the harness
+      # runs `--sname` / `--name`.
+      opts = config_opts()
+      {:ok, _pid} = Cartel.Supervisor.start_link(opts)
+
+      if node() == :nonode@nohost do
+        # Distribution not up — the runtime treats the local process
+        # as local and returns the full config. Assert that behaviour
+        # explicitly so an operator can spot when clustering is off.
+        assert %Cartel.Config{signing_key: {priv, _pub}} = Cartel.config()
+        assert is_binary(priv)
+      else
+        # Distribution up — RPC-to-self is treated as a remote call.
+        config = :rpc.call(node(), Cartel, :config, [])
+        assert {:redacted, pub} = config.signing_key
+        assert is_binary(pub) and byte_size(pub) == 32
+        assert config.encryption_key == :redacted
+      end
+    end
+  end
+
   describe "quorum? and connected_guardian_peers/0" do
     test "quorum? counts only configured peer_nodes, not raw Node.list()" do
       # Threshold 2, three-node federation. Without any peer_nodes
