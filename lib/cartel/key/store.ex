@@ -52,7 +52,7 @@ defmodule Cartel.Key.Store do
   def handle_call({:store, label, share}, _from, state) do
     path = share_path(state.key_dir, label)
 
-    with {:ok, encrypted} <- Crypto.encrypt(share, state.encryption_key),
+    with {:ok, encrypted} <- Crypto.encrypt(share, state.encryption_key, aad_for(label)),
          :ok <- File.write(path, encrypted),
          :ok <- File.chmod(path, 0o600) do
       Logger.info("KeyStore: stored share #{label}")
@@ -69,7 +69,7 @@ defmodule Cartel.Key.Store do
 
     case File.read(path) do
       {:ok, encrypted} ->
-        result = Crypto.decrypt(encrypted, state.encryption_key)
+        result = Crypto.decrypt(encrypted, state.encryption_key, aad_for(label))
         {:reply, result, state}
 
       {:error, :enoent} ->
@@ -107,4 +107,10 @@ defmodule Cartel.Key.Store do
     hash = Base.encode16(:crypto.hash(:sha256, label), case: :lower)
     Path.join(key_dir, "#{hash}.enc")
   end
+
+  # Per-record AAD binds each ciphertext to its label. Swapping
+  # `share_a.enc` onto `share_b.enc`'s path then fails decrypt
+  # instead of silently loading the wrong share into the wrong slot.
+  # Prefix distinguishes future record kinds (never reused).
+  defp aad_for(label), do: "cartel-keystore-share:" <> label
 end
