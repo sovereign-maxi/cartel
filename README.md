@@ -4,8 +4,10 @@ BEAM federation orchestration for distributed Elixir applications.
 
 Cluster mesh, signed inter-node transport, encrypted key-share storage,
 peer health monitoring, federation event bus. Chain-agnostic — products
-plug their own signing backend on top (Monero multisig via `darks`,
-FROST via `hydra`, anything else).
+plug their own signing backend on top (FROST, Monero multisig, or any
+other threshold/multisig protocol).
+
+Source: [github.com/sovereign-maxi/cartel](https://github.com/sovereign-maxi/cartel)
 
 ## Installation
 
@@ -29,7 +31,7 @@ end
 │  └──────────────┘  └──────────────┘  └──────────────────────┘   │
 │                                                                 │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────────────┐   │
-│  │  Bootstrap   │  │   Key.Store   │  │   Health.Monitor      │   │
+│  │  Bootstrap   │  │   Key.Store  │  │   Health.Monitor     │   │
 │  │(mesh verify) │  │ (AES-256-GCM)│  │   (heartbeat)        │   │
 │  └──────────────┘  └──────────────┘  └──────────────────────┘   │
 │                                                                 │
@@ -181,7 +183,7 @@ end
 * **Signed transport**: every inter-node message carries an Ed25519 signature over a canonical, deterministic message envelope. Receivers verify the signature, check timestamp freshness (30s window), and reject replayed nonces before dispatch.
 * **Bootstrap**: mesh-connectivity verification; keys are pre-generated offline.
 * **Encrypted persistence**: key shares encrypted at rest with AES-256-GCM.
-* **Chain-agnostic**: cartel does not bundle a signing protocol. Products wire their own (FROST via `hydra`, Monero multisig via `darks`, etc.) on top.
+* **Chain-agnostic**: cartel does not bundle a signing protocol. Products wire their own (FROST, Monero multisig, etc.) on top.
 
 ## Development
 
@@ -220,4 +222,4 @@ end
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).

@@ -53,7 +53,7 @@ defmodule Cartel.Key.Store do
     path = share_path(state.key_dir, label)
 
     with {:ok, encrypted} <- Crypto.encrypt(share, state.encryption_key, aad_for(label)),
-         :ok <- File.write(path, encrypted),
+         :ok <- atomic_write(path, encrypted),
          :ok <- File.chmod(path, 0o600) do
       Logger.info("KeyStore: stored share #{label}")
       {:reply, :ok, state}
@@ -101,6 +101,27 @@ defmodule Cartel.Key.Store do
   @impl GenServer
   def format_status(_reason, [pdict, state]) do
     [pdict, %{state | encryption_key: :redacted}]
+  end
+
+  # Write-then-rename: a crash mid-write must not leave a torn share
+  # file behind (it would fail decrypt on the next load).
+  defp atomic_write(path, data) do
+    tmp_path = path <> ".tmp"
+
+    case File.write(tmp_path, data) do
+      :ok ->
+        case File.rename(tmp_path, path) do
+          :ok ->
+            :ok
+
+          {:error, reason} ->
+            File.rm(tmp_path)
+            {:error, {:rename_failed, reason}}
+        end
+
+      {:error, reason} ->
+        {:error, reason}
+    end
   end
 
   defp share_path(key_dir, label) do

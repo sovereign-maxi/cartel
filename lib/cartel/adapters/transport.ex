@@ -62,12 +62,16 @@ defmodule Cartel.Adapters.Transport do
   def broadcast(type, payload) do
     config = CartelSupervisor.config()
     signed = sign_message(config, type, payload)
-    nodes = Node.list()
+
+    # Fan out only to configured guardian nodes — a raw Node.list()
+    # includes operator remsh shells and any cookie-authenticated node,
+    # none of which should receive federation traffic.
+    nodes = Cartel.guardian_only(config.peer_nodes, Node.list())
 
     if nodes == [] do
-      Logger.warning("Transport: broadcast #{type} skipped, no peers connected")
+      Logger.warning("Transport: broadcast #{type} skipped, no guardian peers connected")
     else
-      Logger.info("Transport: broadcast #{type} to #{length(nodes)} peer(s)")
+      Logger.info("Transport: broadcast #{type} to #{length(nodes)} guardian peer(s)")
     end
 
     Enum.each(nodes, fn node ->

@@ -59,6 +59,24 @@ defmodule Cartel.SupervisorIntegrationTest do
       assert Cartel.Adapters.Transport.Nonce in ids
     end
 
+    test "arms the health monitor with configured peer ids" do
+      peer2_pub =
+        Cartel.Config.derive_public_key("peer2-supervisor-test-passphrase-long!", 2)
+
+      opts =
+        config_opts(
+          n: 2,
+          t: 2,
+          peer_public_keys: %{2 => peer2_pub},
+          peer_nodes: %{2 => :peer2@localhost}
+        )
+
+      assert {:ok, _pid} = Cartel.Supervisor.start_link(opts)
+
+      state = :sys.get_state(Cartel.Health.Monitor)
+      assert state.known_peer_ids == MapSet.new([2])
+    end
+
     test "starts the Events.Bus registry under the configured pubsub name" do
       pubsub = :"cartel_sup_pubsub_#{System.unique_integer([:positive])}"
       opts = config_opts(pubsub_name: pubsub)

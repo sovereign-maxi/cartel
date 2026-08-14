@@ -75,6 +75,13 @@ defmodule Cartel do
   @spec connected_guardian_count() :: non_neg_integer()
   def connected_guardian_count, do: length(connected_guardian_peers())
 
+  @doc false
+  @spec guardian_only(map(), [atom()]) :: [atom()]
+  def guardian_only(peer_nodes, connected) do
+    configured = MapSet.new(Map.values(peer_nodes))
+    Enum.filter(connected, &MapSet.member?(configured, &1))
+  end
+
   @doc """
   Returns true if enough CONFIGURED guardians are reachable to meet
   the signing threshold.

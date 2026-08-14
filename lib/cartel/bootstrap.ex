@@ -85,14 +85,17 @@ defmodule Cartel.Bootstrap do
   end
 
   defp wait_for_mesh(config, elapsed) do
-    connected = length(Node.list())
+    # Count only configured guardian nodes — a raw Node.list() count
+    # would let an operator remsh shell or any cookie-authenticated
+    # node complete the mesh "verification" while real peers are down.
+    connected = length(Cartel.guardian_only(config.peer_nodes, Node.list()))
     needed = config.n - 1
 
     if connected >= needed do
-      Logger.info("Bootstrap: mesh established (#{connected} peers)")
+      Logger.info("Bootstrap: mesh established (#{connected}/#{needed} guardian peers)")
       {:ok, :mesh_ready}
     else
-      Logger.info("Bootstrap: waiting for peers (#{connected}/#{needed})...")
+      Logger.info("Bootstrap: waiting for guardian peers (#{connected}/#{needed})...")
       Process.sleep(@mesh_wait_interval_ms)
       wait_for_mesh(config, elapsed + @mesh_wait_interval_ms)
     end

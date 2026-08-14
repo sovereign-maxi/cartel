@@ -90,7 +90,8 @@ defmodule Cartel.Supervisor do
        pubsub: pubsub_name,
        node_id: config.node_id,
        heartbeat_ms: Keyword.get(opts, :heartbeat_ms, 5_000),
-       threshold: config.t}
+       threshold: config.t,
+       peer_ids: Map.keys(config.peer_nodes)}
     ]
 
     Supervisor.init(children, strategy: :rest_for_one, max_restarts: 5, max_seconds: 30)
